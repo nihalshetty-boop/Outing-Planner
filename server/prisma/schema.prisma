@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Outing {
+  id           String        @id @default(cuid())
+  title        String
+  description  String?
+  status       String        @default("OPEN") // OPEN | FINALIZED (SQLite has no native enums)
+  hostToken    String
+  finalSlotId  String?
+  finalVenueId String?
+  createdAt    DateTime      @default(now())
+  slots        TimeSlot[]
+  venues       Venue[]
+  participants Participant[]
+}
+
+model TimeSlot {
+  id           String         @id @default(cuid())
+  outingId     String
+  outing       Outing         @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  startsAt     DateTime
+  endsAt       DateTime
+  availability Availability[]
+
+  @@index([outingId])
+}
+
+model Venue {
+  id         String      @id @default(cuid())
+  outingId   String
+  outing     Outing      @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  name       String
+  address    String?
+  placeId    String?
+  photoUrl   String?
+  rating     Float?
+  priceLevel Int?
+  url        String?
+  createdAt  DateTime    @default(now())
+  votes      VenueVote[]
+
+  @@index([outingId])
+}
+
+/// A guest, identified by name within one outing (no accounts, by design).
+model Participant {
+  id           String         @id @default(cuid())
+  outingId     String
+  outing       Outing         @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  name         String
+  createdAt    DateTime       @default(now())
+  availability Availability[]
+  votes        VenueVote[]
+
+  @@unique([outingId, name])
+}
+
+/// Join table: participant is free for slot. Composite PK makes duplicates impossible.
+model Availability {
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  slotId        String
+  slot          TimeSlot    @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  @@id([participantId, slotId])
+}
+
+/// Join table: participant upvoted venue.
+model VenueVote {
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  venueId       String
+  venue         Venue       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@id([participantId, venueId])
+}
