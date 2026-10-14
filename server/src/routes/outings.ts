@@ -4,6 +4,7 @@ import type { CreateOutingResponse } from '@shared/types';
 import { prisma } from '../db';
 import { HttpError } from '../errors';
 import { broadcastOuting } from '../realtime';
+import { buildOutingIcs } from '../services/calendar';
 import { loadOutingView } from '../services/outingView';
 import {
   createOutingInput,
@@ -151,6 +152,21 @@ outingsRouter.post('/:id/stops/:stopId/reorder', async (req, res) => {
 
 outingsRouter.get('/:id', async (req, res) => {
   res.json(await loadOutingView(req.params.id));
+});
+
+/** A calendar event for the locked-in plan, served as a real file so phones offer "Add to Calendar". */
+outingsRouter.get('/:id/calendar.ics', async (req, res) => {
+  const outing = await loadOutingView(req.params.id);
+  // From config, not request headers: the dev proxy rewrites Host, and a header-derived origin
+  // would let a crafted link put someone else's URL into the calendar file.
+  const appUrl = (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const ics = buildOutingIcs(outing, `${appUrl}/o/${outing.id}`);
+  if (!ics) throw new HttpError(409, 'This outing is not locked in yet');
+
+  const filename = outing.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'outing';
+  res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}.ics"`);
+  res.send(ics);
 });
 
 /**

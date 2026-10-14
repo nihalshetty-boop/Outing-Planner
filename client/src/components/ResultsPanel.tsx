@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { FinalizeInput, OutingView } from '@shared/types';
 import { api } from '../api';
-import { formatSlot } from '../format';
+import { formatSlot, mapsUrl, routeUrl } from '../format';
 import { outingKey } from '../keys';
 
 interface Props {
@@ -29,6 +29,7 @@ export function ResultsPanel({ outing, hostToken }: Props) {
 
   if (outing.status === 'FINALIZED') {
     const slot = slots.find((s) => s.id === outing.finalSlotId);
+    const decided = stops.flatMap((s) => s.venues.filter((v) => v.id === s.finalVenueId));
     return (
       <section className="card results final stack">
         <h2>🎉 It's happening</h2>
@@ -48,7 +49,9 @@ export function ResultsPanel({ outing, hostToken }: Props) {
                 <div className="label">{stop.name}</div>
                 {venue ? (
                   <p className="big-line">
-                    {venue.name}
+                    <a href={mapsUrl(venue)} target="_blank" rel="noreferrer">
+                      {venue.name}
+                    </a>
                     {venue.address && <span className="muted small"> · {venue.address}</span>}
                   </p>
                 ) : (
@@ -58,6 +61,16 @@ export function ResultsPanel({ outing, hostToken }: Props) {
             );
           })}
         </ol>
+        <div className="row">
+          <a className="button secondary" href={`/api/outings/${outing.id}/calendar.ics`} download>
+            Add to calendar
+          </a>
+          {decided.length > 0 && (
+            <a className="button secondary" href={routeUrl(decided)} target="_blank" rel="noreferrer">
+              Open route in Google Maps
+            </a>
+          )}
+        </div>
       </section>
     );
   }

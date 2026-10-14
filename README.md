@@ -7,7 +7,7 @@ Planning a dinner or game night in a group chat falls apart. Availability, venue
 ## Run it
 
 ```bash
-cp server/.env.example server/.envs
+cp server/.env.example server/.env
 npm install
 npm run db:setup    # runs the SQLite migration and seeds a demo outing
 npm run dev         # API on :4000, React on :5173
@@ -55,4 +55,5 @@ React (Vite, TanStack Query) ──HTTP──▶ Express API ──Prisma──�
 | POST | `/api/outings/:id/stops/:stopId/venues` | Guests can suggest a venue for an existing stop while voting is open |
 | POST | `/api/outings/:id/stops/:stopId/reorder` | `{ direction: 'up' \| 'down' }` swaps this stop with its neighbor |
 | POST | `/api/outings/:id/finalize` | Body `{ slotId, choices: [{stopId, venueId}] }`: one time for the trip and an entry for every stop. `venueId` is null only for a stop with no venues ("place not decided"). Needs the `X-Host-Token` header. Returns 400 if a stop is missing or needs a venue, 403 without the header, 409 if already finalized. |
+| GET | `/api/outings/:id/calendar.ics` | The locked-in plan as a calendar event (`text/calendar`). Returns 409 until the outing is locked in. |
 | GET | `/api/places/status`, `/autocomplete?q=`, `/details/:placeId` | Google Places proxy |
