@@ -2,7 +2,7 @@
 
 **When2meet answers "when are we free?" This answers "when *and where*?"**
 
-Planning a dinner or game night in a group chat falls apart. Availability, venue ideas and votes get mixed together, and nobody knows what was decided. Here the host proposes a few times and places and shares a link. Friends enter their name (no sign-up), click the times they're free and upvote venues. Everyone watches a live availability heatmap and vote tally, and the host locks in the winner.
+Planning a dinner or game night in a group chat falls apart. Availability, venue ideas and votes get mixed together, and nobody knows what was decided. Here the host builds a trip out of ordered stops — bookstore, then ramen, then the park — each with its own time and venue options, and shares a link. Friends enter their name (no sign-up), click the times they're free and upvote venues at every stop. Everyone watches live heatmaps and vote tallies, and the host locks in the whole itinerary at once.
 
 ## Run it
 
@@ -13,8 +13,8 @@ npm run db:setup    # runs the SQLite migration and seeds a demo outing
 npm run dev         # API on :4000, React on :5173
 ```
 
-- Guest view: http://localhost:5173
-- Host view: http://localhost:5173?host=demo-host
+- Guest view: http://localhost:5173/o/demo
+- Host view: http://localhost:5173/o/demo?host=demo-host
 - `npm test` runs the consensus unit tests. `npm run typecheck` checks both packages.
 - Optional: set `GOOGLE_PLACES_API_KEY` in `server/.env` (Places API (New) enabled) for venue autocomplete with photos, ratings and price. Without a key the UI falls back to manual entry.
 
@@ -30,24 +30,28 @@ React (Vite, TanStack Query) ──HTTP──▶ Express API ──Prisma──�
 
 | Path | What it is |
 |---|---|
-| [server/prisma/schema.prisma](server/prisma/schema.prisma) | Outing → TimeSlots, Venues, Participants. Two join tables: Availability and VenueVote |
-| [server/src/routes/outings.ts](server/src/routes/outings.ts) | REST endpoints: create, get, save response, add venue, finalize |
-| [server/src/services/consensus.ts](server/src/services/consensus.ts) | Pure function that picks the leading slot and venue (unit tested) |
-| [server/src/services/outingView.ts](server/src/services/outingView.ts) | Loads one outing as the single DTO the UI needs |
+| [server/prisma/schema.prisma](server/prisma/schema.prisma) | Outing → Stops (ordered legs of the trip) → TimeSlots, Venues; Outing → Participants. Two join tables: Availability and VenueVote |
+| [server/src/routes/outings.ts](server/src/routes/outings.ts) | REST endpoints: create, get, save response, add/reorder a stop, add a venue to a stop, finalize |
+| [server/src/services/consensus.ts](server/src/services/consensus.ts) | Pure function that picks one stop's leading slot and venue (unit tested), called once per stop |
+| [server/src/services/outingView.ts](server/src/services/outingView.ts) | Loads one outing as the single DTO the UI needs, with each stop's own leader |
 | [server/src/realtime.ts](server/src/realtime.ts) | Socket.IO rooms and broadcast |
 | [server/src/routes/places.ts](server/src/routes/places.ts) | Google Places proxy |
 | [shared/types.ts](shared/types.ts) | DTO types shared by API and client |
 | [client/src/queries.ts](client/src/queries.ts) | Query and mutation hooks: optimistic saves, serialized per outing |
 | [client/src/socket.ts](client/src/socket.ts) | Joins the room and writes pushes into the query cache |
-| [client/src/components/AvailabilityHeatmap.tsx](client/src/components/AvailabilityHeatmap.tsx) | Day × time grid, shaded by the share of people available |
+| [client/src/components/StopSection.tsx](client/src/components/StopSection.tsx) | One stop's heatmap + venue list, with up/down reorder controls |
+| [client/src/components/AvailabilityHeatmap.tsx](client/src/components/AvailabilityHeatmap.tsx) | Day × time grid for one stop, shaded by the share of people available |
 
 ### API
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/outings` | Returns `{ outing, hostToken }`. The token is stored in localStorage. |
-| GET | `/api/outings/:id` | Full view, including the computed `leader` |
-| PUT | `/api/outings/:id/participants/:name/response` | `{ slotIds, venueIds }` replaces the participant's whole selection |
-| POST | `/api/outings/:id/venues` | Guests can suggest venues while voting is open |
-| POST | `/api/outings/:id/finalize` | Needs the `X-Host-Token` header. Returns 403 without it and 409 if already finalized. |
+| POST | `/api/outings` | Body has nested `stops: [{name, slots, venues}]`. Returns `{ outing, hostToken }`. The token is stored in localStorage. |
+| GET | `/api/outings/:id` | Full view, including each stop's own computed `leader` |
+| PUT | `/api/outings/:id/participants/:name/response` | `{ slotIds, venueIds }` replaces the participant's whole selection, ids spanning any of the outing's stops in one call |
+| POST | `/api/outings/:id/stops` | Anyone can add a new stop while voting is open, same openness as suggesting a venue |
+| POST | `/api/outings/:id/stops/:stopId/slots` | Anyone can add a time option to an existing stop while voting is open |
+| POST | `/api/outings/:id/stops/:stopId/venues` | Guests can suggest a venue for an existing stop while voting is open |
+| POST | `/api/outings/:id/stops/:stopId/reorder` | `{ direction: 'up' \| 'down' }` swaps this stop with its neighbor |
+| POST | `/api/outings/:id/finalize` | Body `{ choices: [{stopId, slotId, venueId}] }`, one entry per stop with options — all or nothing. Needs the `X-Host-Token` header. Returns 400 if a stop is missing a choice, 403 without the header, 409 if already finalized. |
 | GET | `/api/places/status`, `/autocomplete?q=`, `/details/:placeId` | Google Places proxy |

@@ -13,29 +13,43 @@ model Outing {
   description  String?
   status       String        @default("OPEN") // OPEN | FINALIZED (SQLite has no native enums)
   hostToken    String
-  finalSlotId  String?
-  finalVenueId String?
   createdAt    DateTime      @default(now())
-  slots        TimeSlot[]
-  venues       Venue[]
+  stops        Stop[]
   participants Participant[]
 }
 
-model TimeSlot {
-  id           String         @id @default(cuid())
+/// One ordered leg of the trip (e.g. "Bookstore", "Ramen", "Park hangout"). Each stop has its
+/// own time and venue options, voted on independently; finalizing sets this stop's own winners.
+model Stop {
+  id           String    @id @default(cuid())
   outingId     String
-  outing       Outing         @relation(fields: [outingId], references: [id], onDelete: Cascade)
-  startsAt     DateTime
-  endsAt       DateTime
-  availability Availability[]
+  outing       Outing    @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  name         String
+  order        Int
+  finalSlotId  String?
+  finalVenueId String?
+  createdAt    DateTime  @default(now())
+  slots        TimeSlot[]
+  venues       Venue[]
 
   @@index([outingId])
 }
 
+model TimeSlot {
+  id           String         @id @default(cuid())
+  stopId       String
+  stop         Stop           @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  startsAt     DateTime
+  endsAt       DateTime
+  availability Availability[]
+
+  @@index([stopId])
+}
+
 model Venue {
   id         String      @id @default(cuid())
-  outingId   String
-  outing     Outing      @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  stopId     String
+  stop       Stop        @relation(fields: [stopId], references: [id], onDelete: Cascade)
   name       String
   address    String?
   placeId    String?
@@ -46,7 +60,7 @@ model Venue {
   createdAt  DateTime    @default(now())
   votes      VenueVote[]
 
-  @@index([outingId])
+  @@index([stopId])
 }
 
 /// A guest, identified by name within one outing (no accounts, by design).

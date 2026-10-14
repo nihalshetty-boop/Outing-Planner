@@ -1,41 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { VenueInput } from '@shared/types';
 import { api } from '../api';
-import { VenueForm } from '../components/VenueForm';
-import { formatPrice } from '../format';
+import { emptyStopDraft, parseStopSlots, StopEditor, type StopDraft } from '../components/StopEditor';
 import { storage } from '../storage';
-
-interface SlotRow {
-  date: string; // YYYY-MM-DD, local
-  start: string; // HH:MM
-  end: string;
-}
-
-function toDateInput(d: Date) {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function nextFriday() {
-  const d = new Date();
-  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
-  return toDateInput(d);
-}
-
-function dayAfter(date: string) {
-  const d = new Date(`${date}T00:00`);
-  d.setDate(d.getDate() + 1);
-  return toDateInput(d);
-}
 
 export function CreateOuting() {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [slots, setSlots] = useState<SlotRow[]>([{ date: nextFriday(), start: '19:00', end: '21:00' }]);
-  const [venues, setVenues] = useState<VenueInput[]>([]);
+  const [stops, setStops] = useState<StopDraft[]>([{ ...emptyStopDraft(), name: 'Bookstore' }]);
   const [formError, setFormError] = useState<string | null>(null);
 
   const create = useMutation({
@@ -46,32 +20,33 @@ export function CreateOuting() {
     },
   });
 
-  const updateSlot = (i: number, patch: Partial<SlotRow>) =>
-    setSlots(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-
-  const addSlot = () => {
-    const last = slots[slots.length - 1];
-    setSlots([...slots, last ? { ...last, date: dayAfter(last.date) } : { date: nextFriday(), start: '19:00', end: '21:00' }]);
-  };
+  const updateStop = (i: number, stop: StopDraft) => setStops(stops.map((s, j) => (j === i ? stop : s)));
+  const addStop = () => setStops([...stops, emptyStopDraft()]);
+  const removeStop = (i: number) => setStops(stops.filter((_, j) => j !== i));
 
   function submit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    const parsed = slots.map((s) => ({
-      startsAt: new Date(`${s.date}T${s.start}`),
-      endsAt: new Date(`${s.date}T${s.end}`),
-    }));
-    if (parsed.some((s) => isNaN(+s.startsAt) || isNaN(+s.endsAt))) {
-      return setFormError('Every time slot needs a date, start, and end.');
+
+    if (stops.some((s) => !s.name.trim())) {
+      return setFormError('Every stop needs a name.');
     }
-    if (parsed.some((s) => s.endsAt <= s.startsAt)) {
-      return setFormError('Each slot must end after it starts.');
+
+    const parsedSlots: { startsAt: Date; endsAt: Date }[][] = [];
+    for (const stop of stops) {
+      const parsed = parseStopSlots(stop);
+      if (typeof parsed === 'string') return setFormError(parsed);
+      parsedSlots.push(parsed);
     }
+
     create.mutate({
       title,
       description,
-      slots: parsed.map((s) => ({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString() })),
-      venues,
+      stops: stops.map((stop, i) => ({
+        name: stop.name.trim(),
+        slots: parsedSlots[i].map((s) => ({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString() })),
+        venues: stop.venues,
+      })),
     });
   }
 
@@ -80,14 +55,21 @@ export function CreateOuting() {
       <section className="card hero">
         <h1>Plan an outing</h1>
         <p className="muted">
-          Propose a few times and places. Friends vote on both with a link, no sign-up, and you lock in the winner.
+          Build a trip out of stops &mdash; bookstore, then ramen, then the park. Each stop gets its own times and
+          venues. Friends vote on all of it with a link, no sign-up, and you lock in the winner at every stop.
         </p>
       </section>
 
       <form id="create" className="card stack" onSubmit={submit}>
         <label>
           Title
-          <input required maxLength={100} placeholder="Ramen + board games" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            required
+            maxLength={100}
+            placeholder="Bookstore + ramen + park"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         <label>
           <span>
@@ -96,60 +78,38 @@ export function CreateOuting() {
           <textarea
             maxLength={500}
             rows={2}
-            placeholder="Dinner first, then games at someone's place"
+            placeholder="A lazy afternoon out"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
         </label>
-
-        <div>
-          <h2>Time options</h2>
-          <div className="stack-sm">
-            {slots.map((s, i) => (
-              <div className="row slot-row" key={i}>
-                <input type="date" required value={s.date} onChange={(e) => updateSlot(i, { date: e.target.value })} />
-                <input type="time" required value={s.start} onChange={(e) => updateSlot(i, { start: e.target.value })} />
-                <span className="muted">to</span>
-                <input type="time" required value={s.end} onChange={(e) => updateSlot(i, { end: e.target.value })} />
-                <button
-                  type="button"
-                  className="ghost"
-                  aria-label="Remove slot"
-                  disabled={slots.length === 1}
-                  onClick={() => setSlots(slots.filter((_, j) => j !== i))}
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-          </div>
-          <button type="button" className="ghost" onClick={addSlot}>
-            + Add time
-          </button>
-        </div>
       </form>
 
-      <section className="card stack">
-        <h2>Venue / activity options</h2>
-        {venues.length > 0 && (
-          <ul className="chip-list">
-            {venues.map((v, i) => (
-              <li key={i} className="chip">
-                <span>
-                  <strong>{v.name}</strong>
-                  {v.address && <span className="muted"> · {v.address}</span>}
-                  {v.priceLevel !== null && <span className="muted"> · {formatPrice(v.priceLevel)}</span>}
-                </span>
-                <button type="button" className="ghost" aria-label={`Remove ${v.name}`} onClick={() => setVenues(venues.filter((_, j) => j !== i))}>
-                  ✕
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <VenueForm submitLabel="+ Add venue" onSubmit={(v) => setVenues([...venues, v])} />
-        <p className="hint">You can skip this. Guests can suggest venues later.</p>
-      </section>
+      <div className="stack">
+        {stops.map((stop, i) => (
+          <section className="card stack" key={i}>
+            <div className="section-head">
+              <label className="stop-name">
+                Stop {i + 1}
+                <input
+                  required
+                  maxLength={80}
+                  placeholder="e.g. Bookstore"
+                  value={stop.name}
+                  onChange={(e) => updateStop(i, { ...stop, name: e.target.value })}
+                />
+              </label>
+              <button type="button" className="ghost" aria-label="Remove stop" disabled={stops.length === 1} onClick={() => removeStop(i)}>
+                ✕
+              </button>
+            </div>
+            <StopEditor stop={stop} onChange={(next) => updateStop(i, next)} />
+          </section>
+        ))}
+        <button type="button" className="ghost" onClick={addStop}>
+          + Add another stop
+        </button>
+      </div>
 
       {(formError || create.error) && <p className="error">{formError ?? create.error?.message}</p>}
       <button type="submit" form="create" className="primary big" disabled={create.isPending}>
@@ -158,3 +118,4 @@ export function CreateOuting() {
     </div>
   );
 }
+

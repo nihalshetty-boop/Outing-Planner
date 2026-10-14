@@ -1,4 +1,4 @@
-import type { Leader, ParticipantDTO } from '@shared/types';
+import type { ParticipantDTO, StopLeader } from '@shared/types';
 
 interface SlotLike {
   id: string;
@@ -6,7 +6,9 @@ interface SlotLike {
 }
 
 /**
- * Picks the current front-runners.
+ * Picks one stop's current front-runners from the full participant list — only ids that
+ * belong to this stop's own slots/venues can score, so passing every participant (whose
+ * selections may span other stops too) is safe and avoids needing to pre-filter per stop.
  * Slot: most participants available; ties go to the earliest slot.
  * Venue: most upvotes; ties go to the venue suggested first (input order).
  * Returns null ids when nobody has voted for anything yet.
@@ -15,7 +17,7 @@ export function computeLeader(
   slots: SlotLike[],
   venues: { id: string }[],
   participants: ParticipantDTO[],
-): Leader {
+): StopLeader {
   const slotCounts = countBy(participants.flatMap((p) => p.slotIds));
   const venueCounts = countBy(participants.flatMap((p) => p.venueIds));
 
@@ -24,7 +26,6 @@ export function computeLeader(
   const bestVenue = maxBy(venues, (v) => venueCounts.get(v.id) ?? 0);
 
   return {
-    participantCount: participants.length,
     slotId: bestSlot?.item.id ?? null,
     slotCount: bestSlot?.score ?? 0,
     venueId: bestVenue?.item.id ?? null,

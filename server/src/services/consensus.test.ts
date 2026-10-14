@@ -11,7 +11,6 @@ const venues = [{ id: 'ramen' }, { id: 'tacos' }, { id: 'games' }];
 describe('computeLeader', () => {
   it('returns no leader when nobody has voted', () => {
     expect(computeLeader(slots, venues, [])).toEqual({
-      participantCount: 0,
       slotId: null,
       slotCount: 0,
       venueId: null,
@@ -21,7 +20,6 @@ describe('computeLeader', () => {
 
   it('returns no leader when participants selected nothing', () => {
     const leader = computeLeader(slots, venues, [{ name: 'A', slotIds: [], venueIds: [] }]);
-    expect(leader.participantCount).toBe(1);
     expect(leader.slotId).toBeNull();
     expect(leader.venueId).toBeNull();
   });
@@ -37,7 +35,7 @@ describe('computeLeader', () => {
       { name: 'B', slotIds: ['sun'], venueIds: ['games', 'ramen'] },
       { name: 'C', slotIds: ['fri', 'sun'], venueIds: ['ramen'] },
     ]);
-    expect(leader).toMatchObject({ participantCount: 3, slotId: 'sun', slotCount: 3 });
+    expect(leader).toMatchObject({ slotId: 'sun', slotCount: 3 });
   });
 
   it('breaks slot ties by earliest start time, regardless of input order', () => {

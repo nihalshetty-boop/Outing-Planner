@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { OutingView } from '@shared/types';
+import type { ParticipantDTO, VenueDTO, VenueInput } from '@shared/types';
 import { api } from '../api';
 import { outingKey } from '../keys';
 import { VenueCard } from './VenueCard';
@@ -9,30 +9,47 @@ import { VenueForm } from './VenueForm';
 type SortKey = 'votes' | 'rating' | 'price';
 
 interface Props {
-  outing: OutingView;
+  outingId: string;
+  stopId: string;
+  status: 'OPEN' | 'FINALIZED';
+  venues: VenueDTO[];
+  participants: ParticipantDTO[];
+  leaderVenueId: string | null;
+  finalVenueId: string | null;
   myVenueIds: string[];
   canVote: boolean;
   onToggle: (venueId: string) => void;
 }
 
-export function VenueList({ outing, myVenueIds, canVote, onToggle }: Props) {
+export function VenueList({
+  outingId,
+  stopId,
+  status,
+  venues: stopVenues,
+  participants,
+  leaderVenueId,
+  finalVenueId,
+  myVenueIds,
+  canVote,
+  onToggle,
+}: Props) {
   const queryClient = useQueryClient();
   const [sort, setSort] = useState<SortKey>('votes');
   const [onlyMine, setOnlyMine] = useState(false);
   const [adding, setAdding] = useState(false);
-  const open = outing.status === 'OPEN';
+  const open = status === 'OPEN';
 
   const addVenue = useMutation({
-    mutationFn: (venue: Parameters<typeof api.addVenue>[1]) => api.addVenue(outing.id, venue),
+    mutationFn: (venue: VenueInput) => api.addVenue(outingId, stopId, venue),
     onSuccess: (view) => {
-      queryClient.setQueryData(outingKey(outing.id), view);
+      queryClient.setQueryData(outingKey(outingId), view);
       setAdding(false);
     },
   });
 
-  const votersOf = (venueId: string) => outing.participants.filter((p) => p.venueIds.includes(venueId)).map((p) => p.name);
+  const votersOf = (venueId: string) => participants.filter((p) => p.venueIds.includes(venueId)).map((p) => p.name);
 
-  const venues = outing.venues
+  const venues = stopVenues
     .map((v, index) => ({ venue: v, voters: votersOf(v.id), index }))
     .filter(({ venue }) => !onlyMine || myVenueIds.includes(venue.id))
     .sort((a, b) => {
@@ -74,8 +91,8 @@ export function VenueList({ outing, myVenueIds, canVote, onToggle }: Props) {
             venue={venue}
             voters={voters}
             voted={myVenueIds.includes(venue.id)}
-            leading={venue.id === outing.leader.venueId}
-            isFinal={venue.id === outing.finalVenueId}
+            leading={venue.id === leaderVenueId}
+            isFinal={venue.id === finalVenueId}
             disabled={!canVote}
             onToggle={() => onToggle(venue.id)}
           />
