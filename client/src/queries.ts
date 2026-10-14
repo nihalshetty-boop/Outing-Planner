@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OutingView, Selection } from '@shared/types';
 import { api } from './api';
 import { outingKey, responseKey } from './keys';
+import { storage } from './storage';
 
 export function useOuting(id: string) {
   return useQuery({ queryKey: outingKey(id), queryFn: () => api.getOuting(id) });
@@ -30,12 +31,13 @@ export function useSaveResponse(id: string, name: string) {
   return useMutation({
     mutationKey: responseKey(id),
     scope: { id: `response:${id}` },
-    mutationFn: (selection: Selection) => api.saveResponse(id, name, selection),
+    mutationFn: (selection: Selection) => api.saveResponse(id, name, selection, storage.getSecret(id, name)),
     onMutate: async (selection) => {
       await queryClient.cancelQueries({ queryKey: key });
       queryClient.setQueryData<OutingView>(key, (old) => old && withSelection(old, name, selection));
     },
-    onSuccess: (view) => {
+    onSuccess: ({ view, issuedSecret }) => {
+      if (issuedSecret) storage.setSecret(id, name, issuedSecret);
       // Only the last queued save writes the server snapshot; earlier ones would
       // briefly undo clicks that are still queued.
       if (queryClient.isMutating({ mutationKey: responseKey(id) }) <= 1) {

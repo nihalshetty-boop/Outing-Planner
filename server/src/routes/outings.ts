@@ -12,6 +12,42 @@ export const outingsRouter = Router();
 /** The client sends its socket id so it can be excluded from the broadcast it caused. */
 const socketIdOf = (req: Request) => req.header('x-socket-id') || undefined;
 
+function tokensMatch(given: string | null | undefined, expected: string) {
+  const g = Buffer.from(given ?? '');
+  const e = Buffer.from(expected);
+  return g.length === e.length && timingSafeEqual(g, e);
+}
+
+/**
+ * Finds or creates the participant row for `name`, enforcing the per-name claim:
+ * the first save for a name issues a random secret, and every later save for that
+ * name must present it. Rows with no secret yet (never saved, or seeded before this
+ * existed) are claimed by whoever saves next, matching the pre-existing "type your
+ * name again to resume" flow for the legitimate case.
+ */
+async function claimParticipant(outingId: string, name: string, providedSecret: string | null) {
+  const existing = await prisma.participant.findUnique({ where: { outingId_name: { outingId, name } } });
+  if (existing) {
+    if (!existing.secret) {
+      const secret = providedSecret || randomBytes(16).toString('hex');
+      await prisma.participant.update({ where: { id: existing.id }, data: { secret } });
+      return { id: existing.id, issuedSecret: secret };
+    }
+    if (!tokensMatch(providedSecret, existing.secret)) {
+      throw new HttpError(403, 'That name is already in use for this outing. Pick another name, or reopen it from the browser you used to vote.');
+    }
+    return { id: existing.id, issuedSecret: null };
+  }
+  const secret = providedSecret || randomBytes(16).toString('hex');
+  try {
+    const created = await prisma.participant.create({ data: { outingId, name, secret } });
+    return { id: created.id, issuedSecret: secret };
+  } catch {
+    // Lost a create race to a concurrent first save for the same name; retry as an update.
+    return claimParticipant(outingId, name, providedSecret);
+  }
+}
+
 async function getOpenOuting(id: string) {
   const outing = await prisma.outing.findUnique({
     where: { id },
@@ -62,24 +98,23 @@ outingsRouter.put('/:id/participants/:name/response', async (req, res) => {
   assertSubset(slotIds, outing.slots, 'slot ids');
   assertSubset(venueIds, outing.venues, 'venue ids');
 
+  const { id: participantId, issuedSecret } = await claimParticipant(outing.id, name, req.header('x-participant-secret') ?? null);
+
   await prisma.$transaction(async (tx) => {
-    const participant = await tx.participant.upsert({
-      where: { outingId_name: { outingId: outing.id, name } },
-      create: { outingId: outing.id, name },
-      update: {},
-    });
-    await tx.availability.deleteMany({ where: { participantId: participant.id } });
-    await tx.venueVote.deleteMany({ where: { participantId: participant.id } });
+    await tx.availability.deleteMany({ where: { participantId } });
+    await tx.venueVote.deleteMany({ where: { participantId } });
     await tx.availability.createMany({
-      data: [...new Set(slotIds)].map((slotId) => ({ participantId: participant.id, slotId })),
+      data: [...new Set(slotIds)].map((slotId) => ({ participantId, slotId })),
     });
     await tx.venueVote.createMany({
-      data: [...new Set(venueIds)].map((venueId) => ({ participantId: participant.id, venueId })),
+      data: [...new Set(venueIds)].map((venueId) => ({ participantId, venueId })),
     });
   });
 
   const view = await loadOutingView(outing.id);
   broadcastOuting(view, socketIdOf(req));
+  // The caller must echo this back on every later save for this name; it proves the claim.
+  if (issuedSecret) res.setHeader('X-Participant-Secret', issuedSecret);
   res.json(view);
 });
 
@@ -97,9 +132,7 @@ outingsRouter.post('/:id/finalize', async (req, res) => {
   const { slotId, venueId } = finalizeInput.parse(req.body);
   const outing = await getOpenOuting(req.params.id);
 
-  const given = Buffer.from(req.header('x-host-token') ?? '');
-  const expected = Buffer.from(outing.hostToken);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+  if (!tokensMatch(req.header('x-host-token'), outing.hostToken)) {
     throw new HttpError(403, 'Only the host can lock in this outing');
   }
   assertSubset([slotId], outing.slots, 'slot id');

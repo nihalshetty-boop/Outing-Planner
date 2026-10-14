@@ -55,6 +55,10 @@ model Participant {
   outingId     String
   outing       Outing         @relation(fields: [outingId], references: [id], onDelete: Cascade)
   name         String
+  /// Random token issued the first time this name is claimed in this outing, stored in the
+  /// claimer's browser and required on every later save. Nullable because rows seeded or
+  /// created before this column existed have no claim yet; the first save after that claims them.
+  secret       String?
   createdAt    DateTime       @default(now())
   availability Availability[]
   votes        VenueVote[]

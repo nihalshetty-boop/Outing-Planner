@@ -24,4 +24,8 @@ export const storage = {
   getLastName: () => get('lastName') ?? '',
   getHostToken: (outingId: string) => get(`host:${outingId}`),
   setHostToken: (outingId: string, token: string) => set(`host:${outingId}`, token),
+  // Proves this browser is the one that first claimed `name` in this outing, so
+  // nobody else can save votes under it. See NOTES.md on identity.
+  getSecret: (outingId: string, name: string) => get(`secret:${outingId}:${name}`),
+  setSecret: (outingId: string, name: string, secret: string) => set(`secret:${outingId}:${name}`, secret),
 };

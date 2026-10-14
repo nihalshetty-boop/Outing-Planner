@@ -42,11 +42,22 @@ export const api = {
   createOuting: (input: CreateOutingInput) =>
     request<CreateOutingResponse>('/outings', { method: 'POST', body: JSON.stringify(input) }),
 
-  saveResponse: (id: string, name: string, selection: Selection) =>
-    request<OutingView>(`/outings/${id}/participants/${encodeURIComponent(name)}/response`, {
+  saveResponse: async (id: string, name: string, selection: Selection, secret: string | null) => {
+    const res = await fetch(`/api/outings/${id}/participants/${encodeURIComponent(name)}/response`, {
       method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(socket.id ? { 'X-Socket-Id': socket.id } : {}),
+        ...(secret ? { 'X-Participant-Secret': secret } : {}),
+      },
       body: JSON.stringify(selection),
-    }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new ApiError(res.status, body.error ?? res.statusText);
+    // Only present the first time this name is claimed; the client must store and replay it.
+    const issuedSecret = res.headers.get('x-participant-secret');
+    return { view: body as OutingView, issuedSecret };
+  },
 
   addVenue: (id: string, venue: VenueInput) =>
     request<OutingView>(`/outings/${id}/venues`, { method: 'POST', body: JSON.stringify(venue) }),
