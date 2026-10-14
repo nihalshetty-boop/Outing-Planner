@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { FinalizeChoice, OutingView } from '@shared/types';
+import type { FinalizeInput, OutingView } from '@shared/types';
 import { api } from '../api';
 import { formatSlot } from '../format';
 import { outingKey } from '../keys';
@@ -10,16 +10,17 @@ interface Props {
   hostToken: string | null;
 }
 
-type Override = { slotId: string | null; venueId: string | null };
+const NOT_DECIDED = 'Place not decided';
 
 export function ResultsPanel({ outing, hostToken }: Props) {
   const queryClient = useQueryClient();
-  const { stops, participants } = outing;
-  // Per stop: null = "follow that stop's current leader"; the host can override before locking in.
-  const [overrides, setOverrides] = useState<Record<string, Override>>({});
+  const { slots, stops, participants, slotLeader } = outing;
+  // null = "follow the current leader"; the host can override before locking in.
+  const [slotChoice, setSlotChoice] = useState<string | null>(null);
+  const [venueChoices, setVenueChoices] = useState<Record<string, string>>({});
 
   const finalize = useMutation({
-    mutationFn: (choices: FinalizeChoice[]) => api.finalize(outing.id, hostToken ?? '', choices),
+    mutationFn: (input: FinalizeInput) => api.finalize(outing.id, hostToken ?? '', input),
     onSuccess: (view) => queryClient.setQueryData(outingKey(outing.id), view),
   });
 
@@ -27,55 +28,51 @@ export function ResultsPanel({ outing, hostToken }: Props) {
   const voteCount = (venueId: string) => participants.filter((p) => p.venueIds.includes(venueId)).length;
 
   if (outing.status === 'FINALIZED') {
+    const slot = slots.find((s) => s.id === outing.finalSlotId);
     return (
       <section className="card results final stack">
         <h2>🎉 It's happening</h2>
-        {stops.map((stop) => {
-          const slot = stop.finalSlotId ? stop.slots.find((s) => s.id === stop.finalSlotId) : undefined;
-          const venue = stop.finalVenueId ? stop.venues.find((v) => v.id === stop.finalVenueId) : undefined;
-          if (!slot && !venue) return null;
-          return (
-            <div key={stop.id} className="itinerary-stop">
-              <div className="label">{stop.name}</div>
-              {slot && <p className="big-line">{formatSlot(slot)}</p>}
-              {venue && (
-                <p className="big-line">
-                  {venue.name}
-                  {venue.address && <span className="muted small"> · {venue.address}</span>}
-                </p>
-              )}
-              {slot && (
-                <p className="muted small">
-                  {freeCount(slot.id)} of {participants.length} can make it
-                </p>
-              )}
-            </div>
-          );
-        })}
+        {slot && (
+          <div>
+            <p className="big-line">{formatSlot(slot)}</p>
+            <p className="muted small">
+              {freeCount(slot.id)} of {participants.length} can make it
+            </p>
+          </div>
+        )}
+        <ol className="itinerary">
+          {stops.map((stop) => {
+            const venue = stop.venues.find((v) => v.id === stop.finalVenueId);
+            return (
+              <li key={stop.id} className="itinerary-stop">
+                <div className="label">{stop.name}</div>
+                {venue ? (
+                  <p className="big-line">
+                    {venue.name}
+                    {venue.address && <span className="muted small"> · {venue.address}</span>}
+                  </p>
+                ) : (
+                  <p className="muted">{NOT_DECIDED}</p>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       </section>
     );
   }
 
-  const choiceFor = (stopId: string): Override => overrides[stopId] ?? { slotId: null, venueId: null };
-
-  function setChoice(stopId: string, patch: Partial<Override>) {
-    setOverrides((prev) => ({ ...prev, [stopId]: { ...choiceFor(stopId), ...patch } }));
-  }
+  const silent = participants.filter((p) => p.slotIds.length === 0 && p.venueIds.length === 0).map((p) => p.name);
+  const leaderSlot = slots.find((s) => s.id === slotLeader.slotId);
+  const slotId = slotChoice ?? slotLeader.slotId ?? slots[0]?.id ?? '';
+  const venueFor = (stopId: string) => {
+    const stop = stops.find((s) => s.id === stopId)!;
+    return venueChoices[stopId] ?? stop.leader.venueId ?? stop.venues[0]?.id ?? null;
+  };
 
   function lockIn() {
-    const choices: FinalizeChoice[] = [];
-    for (const stop of stops) {
-      if (stop.slots.length === 0) continue;
-      const override = choiceFor(stop.id);
-      const slotId = override.slotId ?? stop.leader.slotId ?? stop.slots[0]?.id;
-      if (!slotId) continue;
-      const venueId = override.venueId ?? stop.leader.venueId ?? stop.venues[0]?.id ?? null;
-      choices.push({ stopId: stop.id, slotId, venueId });
-    }
-    finalize.mutate(choices);
+    finalize.mutate({ slotId, choices: stops.map((s) => ({ stopId: s.id, venueId: venueFor(s.id) })) });
   }
-
-  const silent = participants.filter((p) => p.slotIds.length === 0 && p.venueIds.length === 0).map((p) => p.name);
 
   return (
     <section className="card results stack">
@@ -85,44 +82,45 @@ export function ResultsPanel({ outing, hostToken }: Props) {
       </p>
       {silent.length > 0 && <p className="muted small">Haven't voted yet: {silent.join(', ')}</p>}
 
-      {stops.map((stop) => {
-        const leaderSlot = stop.leader.slotId ? stop.slots.find((s) => s.id === stop.leader.slotId) : undefined;
-        const leaderVenue = stop.leader.venueId ? stop.venues.find((v) => v.id === stop.leader.venueId) : undefined;
-        const override = choiceFor(stop.id);
-        const slotId = override.slotId ?? stop.leader.slotId ?? stop.slots[0]?.id ?? '';
-        const venueId = override.venueId ?? stop.leader.venueId ?? stop.venues[0]?.id ?? null;
+      <div className="stack-sm">
+        <div className="label">When</div>
+        <div className="big-line">{leaderSlot ? formatSlot(leaderSlot) : '—'}</div>
+        {leaderSlot && (
+          <div className="muted small">
+            {slotLeader.slotCount} of {participants.length} free
+          </div>
+        )}
+        {hostToken && (
+          <select value={slotId} onChange={(e) => setSlotChoice(e.target.value)}>
+            {slots.map((s) => (
+              <option key={s.id} value={s.id}>
+                {formatSlot(s)} ({freeCount(s.id)} free)
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
 
+      {stops.map((stop, i) => {
+        const leaderVenue = stop.venues.find((v) => v.id === stop.leader.venueId);
+        const venueId = venueFor(stop.id);
         return (
           <div key={stop.id} className="itinerary-stop stack-sm">
-            <div className="label">{stop.name}</div>
-            <div>
-              <div className="big-line">{leaderSlot ? formatSlot(leaderSlot) : '—'}</div>
-              {leaderSlot && (
-                <div className="muted small">
-                  {stop.leader.slotCount} of {participants.length} free
-                </div>
-              )}
+            <div className="label">
+              {i + 1}. {stop.name}
             </div>
-            <div>
-              <div className="big-line">{leaderVenue?.name ?? '—'}</div>
-              {leaderVenue && (
-                <div className="muted small">
-                  {stop.leader.venueCount} vote{stop.leader.venueCount === 1 ? '' : 's'}
-                </div>
-              )}
-            </div>
-
-            {hostToken && stop.slots.length > 0 && (
-              <div className="host-box stack-sm">
-                <select value={slotId} onChange={(e) => setChoice(stop.id, { slotId: e.target.value })}>
-                  {stop.slots.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {formatSlot(s)} ({freeCount(s.id)} free)
-                    </option>
-                  ))}
-                </select>
-                {stop.venues.length > 0 && (
-                  <select value={venueId ?? ''} onChange={(e) => setChoice(stop.id, { venueId: e.target.value })}>
+            {stop.venues.length === 0 ? (
+              <div className="muted">{NOT_DECIDED}</div>
+            ) : (
+              <>
+                <div className="big-line">{leaderVenue?.name ?? '—'}</div>
+                {leaderVenue && (
+                  <div className="muted small">
+                    {stop.leader.venueCount} vote{stop.leader.venueCount === 1 ? '' : 's'}
+                  </div>
+                )}
+                {hostToken && (
+                  <select value={venueId ?? ''} onChange={(e) => setVenueChoices({ ...venueChoices, [stop.id]: e.target.value })}>
                     {stop.venues.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.name} ({voteCount(v.id)} votes)
@@ -130,7 +128,7 @@ export function ResultsPanel({ outing, hostToken }: Props) {
                     ))}
                   </select>
                 )}
-              </div>
+              </>
             )}
           </div>
         );
@@ -139,7 +137,7 @@ export function ResultsPanel({ outing, hostToken }: Props) {
       {hostToken && (
         <div className="host-box stack-sm">
           <div className="label">Host: lock it in</div>
-          <button type="button" className="primary" disabled={finalize.isPending} onClick={lockIn}>
+          <button type="button" className="primary" disabled={!slotId || finalize.isPending} onClick={lockIn}>
             {finalize.isPending ? 'Locking in…' : 'Lock it in'}
           </button>
           {finalize.error && <p className="error">{finalize.error.message}</p>}

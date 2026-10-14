@@ -2,13 +2,15 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import { emptyStopDraft, parseStopSlots, StopEditor, type StopDraft } from '../components/StopEditor';
+import { emptyStopDraft, StopEditor, type StopDraft } from '../components/StopEditor';
+import { dayAfter, defaultSlotRow, parseSlotRows, type SlotRow } from '../slotRows';
 import { storage } from '../storage';
 
 export function CreateOuting() {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [slots, setSlots] = useState<SlotRow[]>([defaultSlotRow()]);
   const [stops, setStops] = useState<StopDraft[]>([{ ...emptyStopDraft(), name: 'Bookstore' }]);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -20,6 +22,12 @@ export function CreateOuting() {
     },
   });
 
+  const updateSlot = (i: number, patch: Partial<SlotRow>) => setSlots(slots.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const addSlot = () => {
+    const last = slots[slots.length - 1];
+    setSlots([...slots, last ? { ...last, date: dayAfter(last.date) } : defaultSlotRow()]);
+  };
+
   const updateStop = (i: number, stop: StopDraft) => setStops(stops.map((s, j) => (j === i ? stop : s)));
   const addStop = () => setStops([...stops, emptyStopDraft()]);
   const removeStop = (i: number) => setStops(stops.filter((_, j) => j !== i));
@@ -27,26 +35,15 @@ export function CreateOuting() {
   function submit(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-
-    if (stops.some((s) => !s.name.trim())) {
-      return setFormError('Every stop needs a name.');
-    }
-
-    const parsedSlots: { startsAt: Date; endsAt: Date }[][] = [];
-    for (const stop of stops) {
-      const parsed = parseStopSlots(stop);
-      if (typeof parsed === 'string') return setFormError(parsed);
-      parsedSlots.push(parsed);
-    }
+    const parsed = parseSlotRows(slots);
+    if (typeof parsed === 'string') return setFormError(parsed);
+    if (stops.some((s) => !s.name.trim())) return setFormError('Every stop needs a name.');
 
     create.mutate({
       title,
       description,
-      stops: stops.map((stop, i) => ({
-        name: stop.name.trim(),
-        slots: parsedSlots[i].map((s) => ({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString() })),
-        venues: stop.venues,
-      })),
+      slots: parsed,
+      stops: stops.map((s) => ({ name: s.name.trim(), venues: s.venues })),
     });
   }
 
@@ -55,21 +52,15 @@ export function CreateOuting() {
       <section className="card hero">
         <h1>Plan an outing</h1>
         <p className="muted">
-          Build a trip out of stops &mdash; bookstore, then ramen, then the park. Each stop gets its own times and
-          venues. Friends vote on all of it with a link, no sign-up, and you lock in the winner at every stop.
+          Propose a few times, then build the trip out of stops &mdash; bookstore, then ramen, then the park. Friends say
+          when they're free and vote on a place for each stop, no sign-up, and you lock in the plan.
         </p>
       </section>
 
       <form id="create" className="card stack" onSubmit={submit}>
         <label>
           Title
-          <input
-            required
-            maxLength={100}
-            placeholder="Bookstore + ramen + park"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
+          <input required maxLength={100} placeholder="Bookstore + ramen + park" value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label>
           <span>
@@ -83,6 +74,33 @@ export function CreateOuting() {
             onChange={(e) => setDescription(e.target.value)}
           />
         </label>
+
+        <div>
+          <h2>When could this happen?</h2>
+          <p className="hint">One list for the whole trip. The stops happen in order within the time you lock in.</p>
+          <div className="stack-sm">
+            {slots.map((s, i) => (
+              <div className="row slot-row" key={i}>
+                <input type="date" required value={s.date} onChange={(e) => updateSlot(i, { date: e.target.value })} />
+                <input type="time" required value={s.start} onChange={(e) => updateSlot(i, { start: e.target.value })} />
+                <span className="muted">to</span>
+                <input type="time" required value={s.end} onChange={(e) => updateSlot(i, { end: e.target.value })} />
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label="Remove time option"
+                  disabled={slots.length === 1}
+                  onClick={() => setSlots(slots.filter((_, j) => j !== i))}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="ghost" onClick={addSlot}>
+            + Add time
+          </button>
+        </div>
       </form>
 
       <div className="stack">
@@ -118,4 +136,3 @@ export function CreateOuting() {
     </div>
   );
 }
-

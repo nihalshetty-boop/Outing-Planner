@@ -13,23 +13,24 @@ model Outing {
   description  String?
   status       String        @default("OPEN") // OPEN | FINALIZED (SQLite has no native enums)
   hostToken    String
+  finalSlotId  String?
   createdAt    DateTime      @default(now())
+  slots        TimeSlot[]
   stops        Stop[]
   participants Participant[]
 }
 
-/// One ordered leg of the trip (e.g. "Bookstore", "Ramen", "Park hangout"). Each stop has its
-/// own time and venue options, voted on independently; finalizing sets this stop's own winners.
+/// One ordered leg of the trip (e.g. "Bookstore", "Ramen", "Park hangout"). The whole trip shares
+/// the outing's time options; a stop only holds venue options, and its order is the order of the day.
 model Stop {
-  id           String    @id @default(cuid())
+  id           String   @id @default(cuid())
   outingId     String
-  outing       Outing    @relation(fields: [outingId], references: [id], onDelete: Cascade)
+  outing       Outing   @relation(fields: [outingId], references: [id], onDelete: Cascade)
   name         String
   order        Int
-  finalSlotId  String?
+  /// Null after finalizing means "place not decided" (the stop had no venues to pick from).
   finalVenueId String?
-  createdAt    DateTime  @default(now())
-  slots        TimeSlot[]
+  createdAt    DateTime @default(now())
   venues       Venue[]
 
   @@index([outingId])
@@ -37,13 +38,13 @@ model Stop {
 
 model TimeSlot {
   id           String         @id @default(cuid())
-  stopId       String
-  stop         Stop           @relation(fields: [stopId], references: [id], onDelete: Cascade)
+  outingId     String
+  outing       Outing         @relation(fields: [outingId], references: [id], onDelete: Cascade)
   startsAt     DateTime
   endsAt       DateTime
   availability Availability[]
 
-  @@index([stopId])
+  @@index([outingId])
 }
 
 model Venue {

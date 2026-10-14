@@ -5,8 +5,9 @@ import type { Selection } from '@shared/types';
 import { api, ApiError } from '../api';
 import { NameGate } from '../components/NameGate';
 import { ResultsPanel } from '../components/ResultsPanel';
-import { emptyStopDraft, parseStopSlots, StopEditor, type StopDraft } from '../components/StopEditor';
+import { emptyStopDraft, StopEditor, type StopDraft } from '../components/StopEditor';
 import { StopSection } from '../components/StopSection';
+import { WhenSection } from '../components/WhenSection';
 import { outingKey } from '../keys';
 import { useOuting, useSaveResponse } from '../queries';
 import { useOutingSocket } from '../socket';
@@ -22,7 +23,6 @@ export function OutingPage() {
   const [copied, setCopied] = useState(false);
   const [addingStop, setAddingStop] = useState(false);
   const [newStop, setNewStop] = useState<StopDraft>(emptyStopDraft());
-  const [stopError, setStopError] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
   // "?host=<token>" turns this browser into the host (used by the seeded demo link).
@@ -39,22 +39,12 @@ export function OutingPage() {
   const save = useSaveResponse(id, name);
 
   const addStop = useMutation({
-    mutationFn: (stop: StopDraft) => {
-      const parsed = parseStopSlots(stop);
-      if (typeof parsed === 'string') throw new Error(parsed);
-      return api.addStop(id, {
-        name: stop.name.trim(),
-        slots: parsed.map((s) => ({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString() })),
-        venues: stop.venues,
-      });
-    },
+    mutationFn: (stop: StopDraft) => api.addStop(id, { name: stop.name.trim(), venues: stop.venues }),
     onSuccess: (view) => {
       queryClient.setQueryData(outingKey(id), view);
       setAddingStop(false);
       setNewStop(emptyStopDraft());
-      setStopError(null);
     },
-    onError: (e) => setStopError(e.message),
   });
 
   const reorderStop = useMutation({
@@ -97,11 +87,6 @@ export function OutingPage() {
     }
   }
 
-  function submitNewStop() {
-    setStopError(null);
-    addStop.mutate(newStop);
-  }
-
   const handleNameChange = (newName: string) => {
     setName(newName);
     const existing = outing.participants.find((p) => p.name === newName);
@@ -133,24 +118,29 @@ export function OutingPage() {
 
       <div className="layout">
         <div className="stack">
+          <WhenSection
+            outing={outing}
+            mySlotIds={me.slotIds}
+            canVote={canVote}
+            onToggle={(slotId) => save.mutate({ slotIds: toggle(me.slotIds, slotId), venueIds: me.venueIds })}
+          />
+          {save.error && <p className="error">Couldn't save: {save.error.message}</p>}
+
           {outing.stops.map((stop, i) => (
-            <div key={stop.id} className="stack">
-              <StopSection
-                outingId={outing.id}
-                status={outing.status}
-                stop={stop}
-                participants={outing.participants}
-                mySlotIds={me.slotIds}
-                myVenueIds={me.venueIds}
-                canVote={canVote}
-                isFirst={i === 0}
-                isLast={i === outing.stops.length - 1}
-                onReorder={(direction) => reorderStop.mutate({ stopId: stop.id, direction })}
-                onToggleSlot={(slotId) => save.mutate({ slotIds: toggle(me.slotIds, slotId), venueIds: me.venueIds })}
-                onToggleVenue={(venueId) => save.mutate({ slotIds: me.slotIds, venueIds: toggle(me.venueIds, venueId) })}
-              />
-              {save.error && <p className="error">Couldn't save: {save.error.message}</p>}
-            </div>
+            <StopSection
+              key={stop.id}
+              outingId={outing.id}
+              status={outing.status}
+              stop={stop}
+              position={i + 1}
+              participants={outing.participants}
+              myVenueIds={me.venueIds}
+              canVote={canVote}
+              isFirst={i === 0}
+              isLast={i === outing.stops.length - 1}
+              onReorder={(direction) => reorderStop.mutate({ stopId: stop.id, direction })}
+              onToggleVenue={(venueId) => save.mutate({ slotIds: me.slotIds, venueIds: toggle(me.venueIds, venueId) })}
+            />
           ))}
 
           {open &&
@@ -168,9 +158,14 @@ export function OutingPage() {
                   />
                 </label>
                 <StopEditor stop={newStop} onChange={setNewStop} />
-                {(stopError || addStop.error) && <p className="error">{stopError ?? addStop.error?.message}</p>}
+                {addStop.error && <p className="error">{addStop.error.message}</p>}
                 <div className="actions">
-                  <button type="button" className="secondary" disabled={addStop.isPending || !newStop.name.trim()} onClick={submitNewStop}>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={addStop.isPending || !newStop.name.trim()}
+                    onClick={() => addStop.mutate(newStop)}
+                  >
                     {addStop.isPending ? 'Adding…' : 'Add stop'}
                   </button>
                   <button type="button" className="ghost" onClick={() => setAddingStop(false)}>

@@ -15,27 +15,28 @@ const hours = (d: Date, h: number) => new Date(d.getTime() + h * 3_600_000);
 async function main() {
   await prisma.outing.deleteMany({ where: { id: 'demo' } });
 
-  const friAfternoon = nextWeekday(5, 16);
-  const satMorning = nextWeekday(6, 11);
-  const satNoon = hours(satMorning, 1.5);
+  const friEvening = nextWeekday(5, 16);
+  const satMidday = nextWeekday(6, 11);
+  const sunAfternoon = nextWeekday(0, 13);
 
   const outing = await prisma.outing.create({
     data: {
       id: 'demo',
       title: 'Bookstore + ramen + park',
-      description: 'A lazy afternoon out. Vote for when and where at each stop.',
+      description: 'A lazy afternoon out. Vote for when you can make it, and where to go at each stop.',
       hostToken: 'demo-host',
+      slots: {
+        create: [
+          { startsAt: friEvening, endsAt: hours(friEvening, 4) },
+          { startsAt: satMidday, endsAt: hours(satMidday, 5) },
+          { startsAt: sunAfternoon, endsAt: hours(sunAfternoon, 4) },
+        ],
+      },
       stops: {
         create: [
           {
             name: 'Bookstore',
             order: 0,
-            slots: {
-              create: [
-                { startsAt: friAfternoon, endsAt: hours(friAfternoon, 1) },
-                { startsAt: satMorning, endsAt: hours(satMorning, 1) },
-              ],
-            },
             venues: {
               create: [
                 { name: "Kepler's Books", address: 'Menlo Park, CA', rating: 4.7, priceLevel: 2 },
@@ -46,12 +47,6 @@ async function main() {
           {
             name: 'Ramen',
             order: 1,
-            slots: {
-              create: [
-                { startsAt: hours(friAfternoon, 1.5), endsAt: hours(friAfternoon, 3.5) },
-                { startsAt: satNoon, endsAt: hours(satNoon, 2) },
-              ],
-            },
             venues: {
               create: [
                 { name: 'Ramen Nagi', address: 'Palo Alto, CA', rating: 4.5, priceLevel: 2 },
@@ -62,9 +57,6 @@ async function main() {
           {
             name: 'Park hangout',
             order: 2,
-            slots: {
-              create: [{ startsAt: hours(satNoon, 2.5), endsAt: hours(satNoon, 4.5) }],
-            },
             venues: {
               create: [{ name: 'Mitchell Park', address: 'Palo Alto, CA', rating: 4.6, priceLevel: 0 }],
             },
@@ -73,38 +65,21 @@ async function main() {
       },
     },
     include: {
-      stops: {
-        orderBy: { order: 'asc' },
-        include: { slots: { orderBy: { startsAt: 'asc' } }, venues: { orderBy: { createdAt: 'asc' } } },
-      },
+      slots: { orderBy: { startsAt: 'asc' } },
+      stops: { orderBy: { order: 'asc' }, include: { venues: { orderBy: { createdAt: 'asc' } } } },
     },
   });
 
+  const [fri, sat, sun] = outing.slots;
   const [bookstore, ramen, park] = outing.stops;
-  const [bsFri, bsSat] = bookstore.slots;
-  const [ramenFri, ramenSat] = ramen.slots;
-  const [parkSat] = park.slots;
   const [kepler, booksInc] = bookstore.venues;
   const [ramenNagi, orenchi] = ramen.venues;
   const [mitchellPark] = park.venues;
 
-  // Guests' picks span multiple stops at once, same as one real save would.
   const guests = [
-    {
-      name: 'Alex',
-      slots: [bsFri.id, ramenFri.id],
-      venues: [kepler.id, ramenNagi.id],
-    },
-    {
-      name: 'Sam',
-      slots: [bsSat.id, ramenSat.id, parkSat.id],
-      venues: [booksInc.id, ramenNagi.id, mitchellPark.id],
-    },
-    {
-      name: 'Priya',
-      slots: [bsSat.id, ramenSat.id],
-      venues: [kepler.id, orenchi.id],
-    },
+    { name: 'Alex', slots: [fri.id, sat.id], venues: [kepler.id, ramenNagi.id] },
+    { name: 'Sam', slots: [sat.id, sun.id], venues: [booksInc.id, ramenNagi.id, mitchellPark.id] },
+    { name: 'Priya', slots: [sat.id], venues: [kepler.id, orenchi.id] },
   ];
   for (const g of guests) {
     await prisma.participant.create({

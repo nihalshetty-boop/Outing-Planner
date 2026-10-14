@@ -25,10 +25,14 @@ export interface ParticipantDTO {
   venueIds: string[];
 }
 
-/** One stop's own front-runner: most-available time and most-upvoted venue, independent of other stops. */
-export interface StopLeader {
+/** The whole trip's most-available time option. */
+export interface SlotLeader {
   slotId: string | null;
   slotCount: number;
+}
+
+/** One stop's most-upvoted venue, independent of other stops. */
+export interface VenueLeader {
   venueId: string | null;
   venueCount: number;
 }
@@ -37,11 +41,9 @@ export interface StopDTO {
   id: string;
   name: string;
   order: number;
-  slots: SlotDTO[];
   venues: VenueDTO[];
-  finalSlotId: string | null;
   finalVenueId: string | null;
-  leader: StopLeader;
+  leader: VenueLeader;
 }
 
 export interface OutingView {
@@ -50,6 +52,9 @@ export interface OutingView {
   description: string | null;
   status: OutingStatus;
   createdAt: string;
+  slots: SlotDTO[];
+  finalSlotId: string | null;
+  slotLeader: SlotLeader;
   stops: StopDTO[];
   participants: ParticipantDTO[];
   participantCount: number;
@@ -67,16 +72,25 @@ export interface Selection {
 
 export type VenueInput = Omit<VenueDTO, 'id'>;
 
+export interface SlotInput {
+  startsAt: string;
+  endsAt: string;
+}
+
 export interface StopInput {
   name: string;
-  slots: { startsAt: string; endsAt: string }[];
   venues: VenueInput[];
 }
 
+/** venueId is null only for a stop with no venues ("place not decided"). */
 export interface FinalizeChoice {
   stopId: string;
-  slotId: string;
   venueId: string | null;
+}
+
+export interface FinalizeInput {
+  slotId: string;
+  choices: FinalizeChoice[];
 }
 
 export interface PlaceSuggestion {

@@ -1,10 +1,11 @@
 import type {
   CreateOutingResponse,
-  FinalizeChoice,
+  FinalizeInput,
   OutingView,
   PlaceDetails,
   PlaceSuggestion,
   Selection,
+  SlotInput,
   StopInput,
   VenueInput,
 } from '@shared/types';
@@ -34,6 +35,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export interface CreateOutingInput {
   title: string;
   description: string;
+  slots: SlotInput[];
   stops: StopInput[];
 }
 
@@ -60,8 +62,8 @@ export const api = {
     return { view: body as OutingView, issuedSecret };
   },
 
-  addSlot: (id: string, stopId: string, slot: { startsAt: string; endsAt: string }) =>
-    request<OutingView>(`/outings/${id}/stops/${stopId}/slots`, { method: 'POST', body: JSON.stringify(slot) }),
+  addSlot: (id: string, slot: SlotInput) =>
+    request<OutingView>(`/outings/${id}/slots`, { method: 'POST', body: JSON.stringify(slot) }),
 
   addVenue: (id: string, stopId: string, venue: VenueInput) =>
     request<OutingView>(`/outings/${id}/stops/${stopId}/venues`, { method: 'POST', body: JSON.stringify(venue) }),
@@ -75,11 +77,11 @@ export const api = {
       body: JSON.stringify({ direction }),
     }),
 
-  finalize: (id: string, hostToken: string, choices: FinalizeChoice[]) =>
+  finalize: (id: string, hostToken: string, input: FinalizeInput) =>
     request<OutingView>(`/outings/${id}/finalize`, {
       method: 'POST',
       headers: { 'X-Host-Token': hostToken },
-      body: JSON.stringify({ choices }),
+      body: JSON.stringify(input),
     }),
 
   placesStatus: () => request<{ enabled: boolean }>('/places/status'),
