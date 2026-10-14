@@ -1,4 +1,4 @@
-import type { Leader, ParticipantDTO } from '@shared/types';
+import type { ParticipantDTO, SlotLeader, VenueLeader } from '@shared/types';
 
 interface SlotLike {
   id: string;
@@ -6,30 +6,25 @@ interface SlotLike {
 }
 
 /**
- * Picks the current front-runners.
- * Slot: most participants available; ties go to the earliest slot.
- * Venue: most upvotes; ties go to the venue suggested first (input order).
- * Returns null ids when nobody has voted for anything yet.
+ * The trip's most-available time option; ties go to the earliest slot.
+ * Returns a null id when nobody has marked any time yet.
  */
-export function computeLeader(
-  slots: SlotLike[],
-  venues: { id: string }[],
-  participants: ParticipantDTO[],
-): Leader {
-  const slotCounts = countBy(participants.flatMap((p) => p.slotIds));
-  const venueCounts = countBy(participants.flatMap((p) => p.venueIds));
-
+export function computeSlotLeader(slots: SlotLike[], participants: ParticipantDTO[]): SlotLeader {
+  const counts = countBy(participants.flatMap((p) => p.slotIds));
   const byTime = [...slots].sort((a, b) => +new Date(a.startsAt) - +new Date(b.startsAt));
-  const bestSlot = maxBy(byTime, (s) => slotCounts.get(s.id) ?? 0);
-  const bestVenue = maxBy(venues, (v) => venueCounts.get(v.id) ?? 0);
+  const best = maxBy(byTime, (s) => counts.get(s.id) ?? 0);
+  return { slotId: best?.item.id ?? null, slotCount: best?.score ?? 0 };
+}
 
-  return {
-    participantCount: participants.length,
-    slotId: bestSlot?.item.id ?? null,
-    slotCount: bestSlot?.score ?? 0,
-    venueId: bestVenue?.item.id ?? null,
-    venueCount: bestVenue?.score ?? 0,
-  };
+/**
+ * One stop's most-upvoted venue; ties go to the venue suggested first (input order).
+ * Participants' venue votes span every stop, but only this stop's venue ids can score,
+ * so the full participant list can be passed without filtering.
+ */
+export function computeVenueLeader(venues: { id: string }[], participants: ParticipantDTO[]): VenueLeader {
+  const counts = countBy(participants.flatMap((p) => p.venueIds));
+  const best = maxBy(venues, (v) => counts.get(v.id) ?? 0);
+  return { venueId: best?.item.id ?? null, venueCount: best?.score ?? 0 };
 }
 
 function countBy(ids: string[]): Map<string, number> {

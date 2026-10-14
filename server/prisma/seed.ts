@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 
-/** Creates a fixed demo outing (id "demo") with a few guests so the heatmap has data. */
+/** Creates a fixed demo outing (id "demo"): a bookstore -> ramen -> park trip with a few guests. */
 const prisma = new PrismaClient();
 
 function nextWeekday(weekday: number, hour: number, minute = 0): Date {
@@ -15,42 +15,71 @@ const hours = (d: Date, h: number) => new Date(d.getTime() + h * 3_600_000);
 async function main() {
   await prisma.outing.deleteMany({ where: { id: 'demo' } });
 
-  const fri = nextWeekday(5, 19);
-  const sat = nextWeekday(6, 18);
-  const satLunch = nextWeekday(6, 12);
-  const sun = nextWeekday(0, 13);
+  const friEvening = nextWeekday(5, 16);
+  const satMidday = nextWeekday(6, 11);
+  const sunAfternoon = nextWeekday(0, 13);
 
   const outing = await prisma.outing.create({
     data: {
       id: 'demo',
-      title: 'Ramen + board games',
-      description: 'Dinner then games. Vote for when you can make it and where to eat.',
+      title: 'Bookstore + ramen + park',
+      description: 'A lazy afternoon out. Vote for when you can make it, and where to go at each stop.',
       hostToken: 'demo-host',
       slots: {
         create: [
-          { startsAt: fri, endsAt: hours(fri, 3) },
-          { startsAt: satLunch, endsAt: hours(satLunch, 2) },
-          { startsAt: sat, endsAt: hours(sat, 3) },
-          { startsAt: sun, endsAt: hours(sun, 3) },
+          { startsAt: friEvening, endsAt: hours(friEvening, 4) },
+          { startsAt: satMidday, endsAt: hours(satMidday, 5) },
+          { startsAt: sunAfternoon, endsAt: hours(sunAfternoon, 4) },
         ],
       },
-      venues: {
+      stops: {
         create: [
-          { name: 'Ramen Nagi', address: 'Palo Alto, CA', rating: 4.5, priceLevel: 2 },
-          { name: 'Orenchi Ramen', address: 'Santa Clara, CA', rating: 4.4, priceLevel: 2 },
-          { name: 'Game Kastle', address: 'Santa Clara, CA', rating: 4.6, priceLevel: 1 },
+          {
+            name: 'Bookstore',
+            order: 0,
+            venues: {
+              create: [
+                { name: "Kepler's Books", address: 'Menlo Park, CA', rating: 4.7, priceLevel: 2 },
+                { name: 'Books Inc.', address: 'Palo Alto, CA', rating: 4.5, priceLevel: 2 },
+              ],
+            },
+          },
+          {
+            name: 'Ramen',
+            order: 1,
+            venues: {
+              create: [
+                { name: 'Ramen Nagi', address: 'Palo Alto, CA', rating: 4.5, priceLevel: 2 },
+                { name: 'Orenchi Ramen', address: 'Santa Clara, CA', rating: 4.4, priceLevel: 2 },
+              ],
+            },
+          },
+          {
+            name: 'Park hangout',
+            order: 2,
+            venues: {
+              create: [{ name: 'Mitchell Park', address: 'Palo Alto, CA', rating: 4.6, priceLevel: 0 }],
+            },
+          },
         ],
       },
     },
-    include: { slots: { orderBy: { startsAt: 'asc' } }, venues: { orderBy: { createdAt: 'asc' } } },
+    include: {
+      slots: { orderBy: { startsAt: 'asc' } },
+      stops: { orderBy: { order: 'asc' }, include: { venues: { orderBy: { createdAt: 'asc' } } } },
+    },
   });
 
-  const [s1, s2, s3, s4] = outing.slots.map((s) => s.id);
-  const [v1, v2, v3] = outing.venues.map((v) => v.id);
+  const [fri, sat, sun] = outing.slots;
+  const [bookstore, ramen, park] = outing.stops;
+  const [kepler, booksInc] = bookstore.venues;
+  const [ramenNagi, orenchi] = ramen.venues;
+  const [mitchellPark] = park.venues;
+
   const guests = [
-    { name: 'Alex', slots: [s1, s3], venues: [v1] },
-    { name: 'Sam', slots: [s3, s4], venues: [v1, v3] },
-    { name: 'Priya', slots: [s2, s3], venues: [v2] },
+    { name: 'Alex', slots: [fri.id, sat.id], venues: [kepler.id, ramenNagi.id] },
+    { name: 'Sam', slots: [sat.id, sun.id], venues: [booksInc.id, ramenNagi.id, mitchellPark.id] },
+    { name: 'Priya', slots: [sat.id], venues: [kepler.id, orenchi.id] },
   ];
   for (const g of guests) {
     await prisma.participant.create({
@@ -63,7 +92,7 @@ async function main() {
     });
   }
 
-  console.log('Seeded demo outing:');
+  console.log('Seeded demo outing (Bookstore -> Ramen -> Park hangout):');
   console.log('  Guest link: http://localhost:5173/o/demo');
   console.log('  Host link:  http://localhost:5173/o/demo?host=demo-host');
 }

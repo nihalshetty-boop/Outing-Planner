@@ -1,7 +1,7 @@
-import type { OutingStatus, OutingView } from '@shared/types';
+import type { OutingStatus, OutingView, StopDTO } from '@shared/types';
 import { prisma } from '../db';
 import { HttpError } from '../errors';
-import { computeLeader } from './consensus';
+import { computeSlotLeader, computeVenueLeader } from './consensus';
 
 /** Loads an outing with everything the client needs, in one round trip. */
 export async function loadOutingView(id: string): Promise<OutingView> {
@@ -9,7 +9,10 @@ export async function loadOutingView(id: string): Promise<OutingView> {
     where: { id },
     include: {
       slots: { orderBy: { startsAt: 'asc' } },
-      venues: { orderBy: { createdAt: 'asc' } },
+      stops: {
+        orderBy: { order: 'asc' },
+        include: { venues: { orderBy: { createdAt: 'asc' } } },
+      },
       participants: {
         orderBy: { createdAt: 'asc' },
         include: { availability: true, votes: true },
@@ -24,21 +27,30 @@ export async function loadOutingView(id: string): Promise<OutingView> {
     venueIds: p.votes.map((v) => v.venueId),
   }));
 
+  const stops: StopDTO[] = outing.stops.map((stop) => ({
+    id: stop.id,
+    name: stop.name,
+    order: stop.order,
+    venues: stop.venues.map(({ stopId: _s, createdAt: _c, ...v }) => v),
+    finalVenueId: stop.finalVenueId,
+    leader: computeVenueLeader(stop.venues, participants),
+  }));
+
   return {
     id: outing.id,
     title: outing.title,
     description: outing.description,
     status: outing.status as OutingStatus,
-    finalSlotId: outing.finalSlotId,
-    finalVenueId: outing.finalVenueId,
     createdAt: outing.createdAt.toISOString(),
     slots: outing.slots.map((s) => ({
       id: s.id,
       startsAt: s.startsAt.toISOString(),
       endsAt: s.endsAt.toISOString(),
     })),
-    venues: outing.venues.map(({ outingId: _o, createdAt: _c, ...v }) => v),
+    finalSlotId: outing.finalSlotId,
+    slotLeader: computeSlotLeader(outing.slots, participants),
+    stops,
     participants,
-    leader: computeLeader(outing.slots, outing.venues, participants),
+    participantCount: participants.length,
   };
 }
