@@ -16,6 +16,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <header className="topbar">
           <Link to="/" className="brand">
+            <span className="brand-mark" aria-hidden />
             Outing Planner
           </Link>
         </header>

@@ -64,9 +64,9 @@ export function VenueList({
     });
 
   return (
-    <section className="card stack">
+    <div className="stack">
       <div className="section-head">
-        <h2>Where?</h2>
+        <div className="label">Where?</div>
         <div className="row">
           <label className="inline">
             Sort
@@ -106,10 +106,10 @@ export function VenueList({
             {addVenue.error && <p className="error">{addVenue.error.message}</p>}
           </>
         ) : (
-          <button type="button" className="ghost" onClick={() => setAdding(true)}>
+          <button type="button" className="ghost add" onClick={() => setAdding(true)}>
             + Suggest a venue
           </button>
         ))}
-    </section>
+    </div>
   );
 }

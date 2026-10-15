@@ -1,4 +1,5 @@
 import type { OutingStatus, ParticipantDTO, StopDTO } from '@shared/types';
+import { lineStyle } from '../lines';
 import { VenueList } from './VenueList';
 
 interface Props {
@@ -34,10 +35,13 @@ export function StopSection({
 }: Props) {
   const open = status === 'OPEN';
   return (
-    <section className="card stack stop-section">
+    <section className="card stack stop-card" style={lineStyle(position - 1)}>
+      <span className="roundel" aria-hidden>
+        {position}
+      </span>
       <div className="section-head">
         <h2>
-          {position}. {stop.name}
+          {stop.name}
           {open && (
             <span className="reorder">
               <button type="button" className="ghost" aria-label={`Move ${stop.name} up`} disabled={isFirst} onClick={() => onReorder('up')}>

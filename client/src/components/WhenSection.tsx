@@ -63,7 +63,7 @@ export function WhenSection({ outing, mySlotIds, canVote, onToggle }: Props) {
             {addSlot.error && <p className="error">{addSlot.error.message}</p>}
           </div>
         ) : (
-          <button type="button" className="ghost" onClick={() => setAdding(true)}>
+          <button type="button" className="ghost add" onClick={() => setAdding(true)}>
             + Add a time
           </button>
         ))}

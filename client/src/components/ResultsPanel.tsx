@@ -4,6 +4,7 @@ import type { FinalizeInput, OutingView } from '@shared/types';
 import { api } from '../api';
 import { formatSlot, mapsUrl, routeUrl } from '../format';
 import { outingKey } from '../keys';
+import { lineStyle } from '../lines';
 
 interface Props {
   outing: OutingView;
@@ -42,10 +43,13 @@ export function ResultsPanel({ outing, hostToken }: Props) {
           </div>
         )}
         <ol className="itinerary">
-          {stops.map((stop) => {
+          {stops.map((stop, i) => {
             const venue = stop.venues.find((v) => v.id === stop.finalVenueId);
             return (
-              <li key={stop.id} className="itinerary-stop">
+              <li key={stop.id} className="itinerary-stop" style={lineStyle(i)}>
+                <span className="roundel" aria-hidden>
+                  {i + 1}
+                </span>
                 <div className="label">{stop.name}</div>
                 {venue ? (
                   <p className="big-line">
@@ -88,7 +92,7 @@ export function ResultsPanel({ outing, hostToken }: Props) {
   }
 
   return (
-    <section className="card results stack">
+    <section className="card results board stack">
       <h2>Current front-runner</h2>
       <p className="muted small">
         {participants.length} {participants.length === 1 ? 'person has' : 'people have'} responded
@@ -118,9 +122,12 @@ export function ResultsPanel({ outing, hostToken }: Props) {
         const leaderVenue = stop.venues.find((v) => v.id === stop.leader.venueId);
         const venueId = venueFor(stop.id);
         return (
-          <div key={stop.id} className="itinerary-stop stack-sm">
+          <div key={stop.id} className="board-stop stack-sm" style={lineStyle(i)}>
             <div className="label">
-              {i + 1}. {stop.name}
+              <span className="roundel" aria-hidden>
+                {i + 1}
+              </span>
+              {stop.name}
             </div>
             {stop.venues.length === 0 ? (
               <div className="muted">{NOT_DECIDED}</div>

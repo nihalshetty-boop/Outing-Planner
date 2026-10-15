@@ -24,8 +24,8 @@ export function StopEditor({ stop, onChange }: Props) {
   const removeVenue = (i: number) => onChange({ ...stop, venues: venues.filter((_, j) => j !== i) });
 
   return (
-    <div>
-      <h3>Venue / activity options</h3>
+    <div className="stack-sm">
+      <h3 className="label">Venue / activity options</h3>
       {venues.length > 0 && (
         <ul className="chip-list">
           {venues.map((v, i) => (

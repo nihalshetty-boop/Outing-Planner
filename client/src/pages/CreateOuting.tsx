@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { IdeasDrawer, useIdeasAvailable } from '../components/IdeasDrawer';
 import { emptyStopDraft, StopEditor, type StopDraft } from '../components/StopEditor';
+import { lineStyle } from '../lines';
 import { dayAfter, defaultSlotRow, parseSlotRows, type SlotRow } from '../slotRows';
 import { storage } from '../storage';
 
@@ -52,12 +53,23 @@ export function CreateOuting() {
 
   return (
     <div className="stack">
-      <section className="card hero">
-        <h1>Plan an outing</h1>
-        <p className="muted">
-          Propose a few times, then build the trip out of stops &mdash; bookstore, then ramen, then the park. Friends say
-          when they're free and vote on a place for each stop, no sign-up, and you lock in the plan.
-        </p>
+      <section className="hero">
+        <div className="stack-sm">
+          <h1>Plan an outing</h1>
+          <p className="muted">
+            Propose a few times, then build the trip out of stops &mdash; bookstore, then ramen, then the park. Friends say
+            when they're free and vote on a place for each stop, no sign-up, and you lock in the plan.
+          </p>
+        </div>
+        <svg className="hero-route" viewBox="0 0 220 120" aria-hidden>
+          <path d="M20 90 H80" stroke="var(--line-1)" />
+          <path d="M80 90 L120 50" stroke="var(--line-2)" />
+          <path d="M120 50 H200" stroke="var(--line-3)" />
+          <circle cx="20" cy="90" r="9" />
+          <circle cx="80" cy="90" r="9" />
+          <circle cx="120" cy="50" r="9" />
+          <circle cx="200" cy="50" r="9" />
+        </svg>
       </section>
 
       <form id="create" className="card stack" onSubmit={submit}>
@@ -100,15 +112,18 @@ export function CreateOuting() {
               </div>
             ))}
           </div>
-          <button type="button" className="ghost" onClick={addSlot}>
+          <button type="button" className="ghost add" onClick={addSlot}>
             + Add time
           </button>
         </div>
       </form>
 
-      <div className="stack">
+      <div className="route">
         {stops.map((stop, i) => (
-          <section className="card stack" key={stop.id}>
+          <section className="card stack stop-card" key={stop.id} style={lineStyle(i)}>
+            <span className="roundel" aria-hidden>
+              {i + 1}
+            </span>
             <div className="section-head">
               <label className="stop-name">
                 Stop {i + 1}
@@ -140,7 +155,7 @@ export function CreateOuting() {
             <StopEditor stop={stop} onChange={(next) => updateStop(i, next)} />
           </section>
         ))}
-        <button type="button" className="ghost" onClick={addStop}>
+        <button type="button" className="ghost add add-station" onClick={addStop}>
           + Add another stop
         </button>
       </div>

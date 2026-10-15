@@ -10,6 +10,7 @@ import { emptyStopDraft, StopEditor, type StopDraft } from '../components/StopEd
 import { StopSection } from '../components/StopSection';
 import { WhenSection } from '../components/WhenSection';
 import { outingKey } from '../keys';
+import { lineStyle } from '../lines';
 import { useOuting, useSaveResponse } from '../queries';
 import { useOutingSocket } from '../socket';
 import { storage } from '../storage';
@@ -129,59 +130,64 @@ export function OutingPage() {
           />
           {save.error && <p className="error">Couldn't save: {save.error.message}</p>}
 
-          {outing.stops.map((stop, i) => (
-            <StopSection
-              key={stop.id}
-              outingId={outing.id}
-              status={outing.status}
-              stop={stop}
-              position={i + 1}
-              participants={outing.participants}
-              myVenueIds={me.venueIds}
-              canVote={canVote}
-              isFirst={i === 0}
-              isLast={i === outing.stops.length - 1}
-              onReorder={(direction) => reorderStop.mutate({ stopId: stop.id, direction })}
-              onToggleVenue={(venueId) => save.mutate({ slotIds: me.slotIds, venueIds: toggle(me.venueIds, venueId) })}
-              onIdeas={ideasEnabled ? () => setIdeasStopId(stop.id) : undefined}
-            />
-          ))}
-
-          {open &&
-            (addingStop ? (
-              <section className="card stack">
-                <h2>New stop</h2>
-                <label>
-                  Name
-                  <input
-                    required
-                    maxLength={80}
-                    placeholder="e.g. Park hangout"
-                    value={newStop.name}
-                    onChange={(e) => setNewStop({ ...newStop, name: e.target.value })}
-                  />
-                </label>
-                <StopEditor stop={newStop} onChange={setNewStop} />
-                {addStop.error && <p className="error">{addStop.error.message}</p>}
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={addStop.isPending || !newStop.name.trim()}
-                    onClick={() => addStop.mutate(newStop)}
-                  >
-                    {addStop.isPending ? 'Adding…' : 'Add stop'}
-                  </button>
-                  <button type="button" className="ghost" onClick={() => setAddingStop(false)}>
-                    Cancel
-                  </button>
-                </div>
-              </section>
-            ) : (
-              <button type="button" className="ghost" onClick={() => setAddingStop(true)}>
-                + Add a stop
-              </button>
+          <div className="route">
+            {outing.stops.map((stop, i) => (
+              <StopSection
+                key={stop.id}
+                outingId={outing.id}
+                status={outing.status}
+                stop={stop}
+                position={i + 1}
+                participants={outing.participants}
+                myVenueIds={me.venueIds}
+                canVote={canVote}
+                isFirst={i === 0}
+                isLast={i === outing.stops.length - 1}
+                onReorder={(direction) => reorderStop.mutate({ stopId: stop.id, direction })}
+                onToggleVenue={(venueId) => save.mutate({ slotIds: me.slotIds, venueIds: toggle(me.venueIds, venueId) })}
+                onIdeas={ideasEnabled ? () => setIdeasStopId(stop.id) : undefined}
+              />
             ))}
+
+            {open &&
+              (addingStop ? (
+                <section className="card stack stop-card" style={lineStyle(outing.stops.length)}>
+                  <span className="roundel" aria-hidden>
+                    {outing.stops.length + 1}
+                  </span>
+                  <h2>New stop</h2>
+                  <label>
+                    Name
+                    <input
+                      required
+                      maxLength={80}
+                      placeholder="e.g. Park hangout"
+                      value={newStop.name}
+                      onChange={(e) => setNewStop({ ...newStop, name: e.target.value })}
+                    />
+                  </label>
+                  <StopEditor stop={newStop} onChange={setNewStop} />
+                  {addStop.error && <p className="error">{addStop.error.message}</p>}
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={addStop.isPending || !newStop.name.trim()}
+                      onClick={() => addStop.mutate(newStop)}
+                    >
+                      {addStop.isPending ? 'Adding…' : 'Add stop'}
+                    </button>
+                    <button type="button" className="ghost" onClick={() => setAddingStop(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <button type="button" className="ghost add add-station" onClick={() => setAddingStop(true)}>
+                  + Add a stop
+                </button>
+              ))}
+          </div>
         </div>
 
         <ResultsPanel outing={outing} hostToken={hostToken} />
