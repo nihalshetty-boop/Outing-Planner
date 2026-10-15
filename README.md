@@ -25,7 +25,7 @@ Open the host link and the guest link in two windows, enter a different name in 
 
 ```
 React (Vite, TanStack Query) ──HTTP──▶ Express API ──Prisma──▶ SQLite
-        ▲                                   │
+        ▲                                     │
         └──────── Socket.IO "outing:updated" ◀┘  (room per outing)
 ```
 
