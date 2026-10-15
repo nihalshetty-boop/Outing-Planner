@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { IdeasDrawer, useIdeasAvailable } from '../components/IdeasDrawer';
 import { emptyStopDraft, StopEditor, type StopDraft } from '../components/StopEditor';
 import { dayAfter, defaultSlotRow, parseSlotRows, type SlotRow } from '../slotRows';
 import { storage } from '../storage';
@@ -11,8 +12,10 @@ export function CreateOuting() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [slots, setSlots] = useState<SlotRow[]>([defaultSlotRow()]);
-  const [stops, setStops] = useState<StopDraft[]>([{ ...emptyStopDraft(), name: 'Bookstore' }]);
+  const [stops, setStops] = useState<StopDraft[]>(() => [{ ...emptyStopDraft(), name: 'Bookstore' }]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [ideasStopId, setIdeasStopId] = useState<string | null>(null);
+  const ideasEnabled = useIdeasAvailable();
 
   const create = useMutation({
     mutationFn: api.createOuting,
@@ -105,7 +108,7 @@ export function CreateOuting() {
 
       <div className="stack">
         {stops.map((stop, i) => (
-          <section className="card stack" key={i}>
+          <section className="card stack" key={stop.id}>
             <div className="section-head">
               <label className="stop-name">
                 Stop {i + 1}
@@ -117,9 +120,22 @@ export function CreateOuting() {
                   onChange={(e) => updateStop(i, { ...stop, name: e.target.value })}
                 />
               </label>
-              <button type="button" className="ghost" aria-label="Remove stop" disabled={stops.length === 1} onClick={() => removeStop(i)}>
-                ✕
-              </button>
+              <div className="row">
+                {ideasEnabled && (
+                  <button
+                    type="button"
+                    className="ghost"
+                    disabled={!stop.name.trim()}
+                    title={stop.name.trim() ? undefined : 'Name the stop first'}
+                    onClick={() => setIdeasStopId(stop.id)}
+                  >
+                    ✨ Ideas
+                  </button>
+                )}
+                <button type="button" className="ghost" aria-label="Remove stop" disabled={stops.length === 1} onClick={() => removeStop(i)}>
+                  ✕
+                </button>
+              </div>
             </div>
             <StopEditor stop={stop} onChange={(next) => updateStop(i, next)} />
           </section>
@@ -133,6 +149,18 @@ export function CreateOuting() {
       <button type="submit" form="create" className="primary big" disabled={create.isPending}>
         {create.isPending ? 'Creating…' : 'Create outing & get link'}
       </button>
+
+      {ideasEnabled && (
+        <IdeasDrawer
+          stops={stops.map((s) => ({ key: s.id, name: s.name.trim(), venues: s.venues }))}
+          activeKey={ideasStopId}
+          onClose={() => setIdeasStopId(null)}
+          onSuggest={async (stopId, venue) => {
+            // No outing yet, so a suggestion just joins that draft's venue list.
+            setStops((prev) => prev.map((s) => (s.id === stopId ? { ...s, venues: [...s.venues, venue] } : s)));
+          }}
+        />
+      )}
     </div>
   );
 }

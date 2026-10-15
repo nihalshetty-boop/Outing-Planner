@@ -43,6 +43,14 @@ export const finalizeInput = z.object({
   choices: z.array(z.object({ stopId: z.string(), venueId: z.string().nullable() })),
 });
 
+export const ideasInput = z.object({
+  stopName: stopName,
+  nearby: z.array(z.string().trim().min(1).max(300)).max(10).default([]),
+  query: z.string().trim().min(3, 'Ask for something, e.g. "vegan friendly, downtown SF"').max(200),
+  exclude: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
+  excludePlaceIds: z.array(z.string().min(1).max(300)).max(50).default([]),
+});
+
 export const reorderInput = z.object({
   direction: z.enum(['up', 'down']),
 });

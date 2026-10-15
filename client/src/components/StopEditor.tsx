@@ -3,11 +3,14 @@ import { formatPrice } from '../format';
 import { VenueForm } from './VenueForm';
 
 export interface StopDraft {
+  /** Local only, so things like the ideas drawer can follow a draft while others are added or removed. */
+  id: string;
   name: string;
   venues: VenueInput[];
 }
 
-export const emptyStopDraft = (): StopDraft => ({ name: '', venues: [] });
+let draftSeq = 0;
+export const emptyStopDraft = (): StopDraft => ({ id: `draft-${++draftSeq}`, name: '', venues: [] });
 
 interface Props {
   stop: StopDraft;

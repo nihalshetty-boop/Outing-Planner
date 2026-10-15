@@ -13,6 +13,8 @@ interface Props {
   isLast: boolean;
   onReorder: (direction: 'up' | 'down') => void;
   onToggleVenue: (venueId: string) => void;
+  /** Present only when Gemini ideas are available. */
+  onIdeas?: () => void;
 }
 
 /** One leg of the trip and its own venue vote. Its position is its place in the day. */
@@ -28,6 +30,7 @@ export function StopSection({
   isLast,
   onReorder,
   onToggleVenue,
+  onIdeas,
 }: Props) {
   const open = status === 'OPEN';
   return (
@@ -46,6 +49,11 @@ export function StopSection({
             </span>
           )}
         </h2>
+        {open && onIdeas && (
+          <button type="button" className="ghost" onClick={onIdeas}>
+            ✨ Ideas
+          </button>
+        )}
       </div>
       <VenueList
         outingId={outingId}

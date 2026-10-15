@@ -144,3 +144,11 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .vote { display: flex; flex-direction: column; align-items: center; min-width: 48px; padding: 0.35rem; background: transparent; border-color: var(--border); color: var(--muted); }
 .vote span { font-weight: 700; color: var(--text); }
 .vote.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+.drawer { position: fixed; top: 0; right: 0; z-index: 20; width: min(400px, 100vw); height: 100vh; overflow-y: auto; padding: 1.25rem; background: var(--surface); border-left: 1px solid var(--border); box-shadow: -8px 0 24px rgb(0 0 0 / 0.18); }
+.drawer textarea { width: 100%; }
+.drawer .row .ghost { padding: 0.3rem 0.6rem; }
+.idea-card { display: grid; grid-template-columns: 56px 1fr auto; gap: 0.6rem; align-items: center; border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem; }
+.idea-card img, .idea-card .photo-placeholder { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+.idea-card .secondary { padding: 0.35rem 0.7rem; white-space: nowrap; }
+@media (max-width: 760px) { .drawer { width: 100vw; } }

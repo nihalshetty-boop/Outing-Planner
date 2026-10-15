@@ -1,6 +1,7 @@
 import type {
   CreateOutingResponse,
   FinalizeInput,
+  IdeasRequest,
   OutingView,
   PlaceDetails,
   PlaceSuggestion,
@@ -85,6 +86,10 @@ export const api = {
     }),
 
   placesStatus: () => request<{ enabled: boolean }>('/places/status'),
+
+  ideasStatus: () => request<{ enabled: boolean }>('/ideas/status'),
+
+  ideas: (req: IdeasRequest) => request<PlaceDetails[]>('/ideas', { method: 'POST', body: JSON.stringify(req) }),
 
   placesAutocomplete: (q: string) =>
     request<PlaceSuggestion[]>(`/places/autocomplete?q=${encodeURIComponent(q)}`),
