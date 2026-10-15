@@ -101,6 +101,16 @@ export interface PlaceSuggestion {
 
 export type PlaceDetails = VenueInput;
 
+/** Ask Gemini for more places for one stop. `nearby` is the addresses of the stop's current venues. */
+export interface IdeasRequest {
+  stopName: string;
+  nearby: string[];
+  query: string;
+  /** Names and place ids already in the stop, so they aren't suggested again. */
+  exclude: string[];
+  excludePlaceIds: string[];
+}
+
 /** Socket.IO event names */
 export const EVENTS = {
   join: 'outing:join',

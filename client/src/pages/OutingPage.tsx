@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import type { Selection } from '@shared/types';
 import { api, ApiError } from '../api';
+import { IdeasDrawer, useIdeasAvailable } from '../components/IdeasDrawer';
 import { NameGate } from '../components/NameGate';
 import { ResultsPanel } from '../components/ResultsPanel';
 import { emptyStopDraft, StopEditor, type StopDraft } from '../components/StopEditor';
@@ -23,6 +24,8 @@ export function OutingPage() {
   const [copied, setCopied] = useState(false);
   const [addingStop, setAddingStop] = useState(false);
   const [newStop, setNewStop] = useState<StopDraft>(emptyStopDraft());
+  const [ideasStopId, setIdeasStopId] = useState<string | null>(null);
+  const ideasEnabled = useIdeasAvailable();
   const queryClient = useQueryClient();
 
   // "?host=<token>" turns this browser into the host (used by the seeded demo link).
@@ -140,6 +143,7 @@ export function OutingPage() {
               isLast={i === outing.stops.length - 1}
               onReorder={(direction) => reorderStop.mutate({ stopId: stop.id, direction })}
               onToggleVenue={(venueId) => save.mutate({ slotIds: me.slotIds, venueIds: toggle(me.venueIds, venueId) })}
+              onIdeas={ideasEnabled ? () => setIdeasStopId(stop.id) : undefined}
             />
           ))}
 
@@ -182,6 +186,17 @@ export function OutingPage() {
 
         <ResultsPanel outing={outing} hostToken={hostToken} />
       </div>
+
+      {open && ideasEnabled && (
+        <IdeasDrawer
+          stops={outing.stops.map((s) => ({ key: s.id, name: s.name, venues: s.venues }))}
+          activeKey={ideasStopId}
+          onClose={() => setIdeasStopId(null)}
+          onSuggest={async (stopId, venue) => {
+            queryClient.setQueryData(outingKey(id), await api.addVenue(id, stopId, venue));
+          }}
+        />
+      )}
     </div>
   );
 }
