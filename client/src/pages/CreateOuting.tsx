@@ -92,7 +92,7 @@ export function CreateOuting() {
 
         <div>
           <h2>When could this happen?</h2>
-          <p className="hint">One list for the whole trip. The stops happen in order within the time you lock in.</p>
+          <p className="hint when-hint">One list for the whole trip. The stops happen in order within the time you lock in.</p>
           <div className="stack-sm">
             {slots.map((s, i) => (
               <div className="row slot-row" key={i}>
@@ -112,7 +112,7 @@ export function CreateOuting() {
               </div>
             ))}
           </div>
-          <button type="button" className="ghost add" onClick={addSlot}>
+          <button type="button" className="ghost add add-time" onClick={addSlot}>
             + Add time
           </button>
         </div>
@@ -124,7 +124,7 @@ export function CreateOuting() {
             <span className="roundel" aria-hidden>
               {i + 1}
             </span>
-            <div className="section-head">
+            <div className="section-head stop-head">
               <label className="stop-name">
                 Stop {i + 1}
                 <input

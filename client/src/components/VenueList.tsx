@@ -35,7 +35,6 @@ export function VenueList({
 }: Props) {
   const queryClient = useQueryClient();
   const [sort, setSort] = useState<SortKey>('votes');
-  const [onlyMine, setOnlyMine] = useState(false);
   const [adding, setAdding] = useState(false);
   const open = status === 'OPEN';
 
@@ -51,7 +50,6 @@ export function VenueList({
 
   const venues = stopVenues
     .map((v, index) => ({ venue: v, voters: votersOf(v.id), index }))
-    .filter(({ venue }) => !onlyMine || myVenueIds.includes(venue.id))
     .sort((a, b) => {
       // Missing rating/price sort last; ties fall back to suggestion order.
       const diff =
@@ -76,14 +74,10 @@ export function VenueList({
               <option value="price">Cheapest</option>
             </select>
           </label>
-          <label className="inline">
-            <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
-            My votes only
-          </label>
         </div>
       </div>
 
-      {venues.length === 0 && <p className="muted">{onlyMine ? "You haven't voted for any venues yet." : 'No venues suggested yet.'}</p>}
+      {venues.length === 0 && <p className="muted">No venues suggested yet.</p>}
       <div className="venue-grid">
         {venues.map(({ venue, voters }) => (
           <VenueCard

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PlaceDetails, PlaceSuggestion } from '@shared/types';
 import { api, ApiError } from '../api';
 
@@ -24,6 +24,8 @@ export function PlacesAutocomplete({ onPick }: Props) {
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  // Text we put in the box ourselves after a pick; searching for it would just reopen the list.
+  const pickedText = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +37,8 @@ export function PlacesAutocomplete({ onPick }: Props) {
 
   useEffect(() => {
     const q = query.trim();
+    if (pickedText.current === query) return;
+    pickedText.current = null;
     if (q.length < 2) {
       setSuggestions([]);
       return;
@@ -61,6 +65,7 @@ export function PlacesAutocomplete({ onPick }: Props) {
 
   async function pick(s: PlaceSuggestion) {
     setSuggestions([]);
+    pickedText.current = s.mainText;
     setQuery(s.mainText);
     setLoadingDetails(true);
     try {
