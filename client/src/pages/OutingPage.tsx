@@ -113,7 +113,7 @@ export function OutingPage() {
           </div>
         </div>
         {open ? (
-          <NameGate outingId={id} name={name} onChange={handleNameChange} knownNames={outing.participants.map((p) => p.name)} />
+          <NameGate outingId={id} name={name} onChange={handleNameChange} />
         ) : (
           <p className="banner">Voting is closed. The host has locked in the plan.</p>
         )}

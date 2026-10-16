@@ -5,11 +5,10 @@ interface Props {
   outingId: string;
   name: string;
   onChange: (name: string) => void;
-  knownNames: string[];
 }
 
-/** Lightweight identity: just a name, remembered per outing. Re-entering a name resumes those votes. */
-export function NameGate({ outingId, name, onChange, knownNames }: Props) {
+/** Lightweight identity: just a name, remembered per outing. The participant secret proves the claim. */
+export function NameGate({ outingId, name, onChange }: Props) {
   const [editing, setEditing] = useState(!name);
   const [draft, setDraft] = useState(name || storage.getLastName());
 
@@ -36,12 +35,7 @@ export function NameGate({ outingId, name, onChange, knownNames }: Props) {
   return (
     <form className="name-bar" onSubmit={submit}>
       <label htmlFor="name">What's your name?</label>
-      <input id="name" list="known-names" maxLength={40} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
-      <datalist id="known-names">
-        {knownNames.map((n) => (
-          <option key={n} value={n} />
-        ))}
-      </datalist>
+      <input id="name" maxLength={40} autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} />
       <button type="submit" className="primary" disabled={!draft.trim()}>
         Start voting
       </button>
